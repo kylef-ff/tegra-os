@@ -1,0 +1,5 @@
+# OE4T checkout (managed by `make init`: git clone + submodules)
+/tegra-demo-distro/
+
+# Home-based build caches (default location; may also live under $HOME)
+/yocto-cache/

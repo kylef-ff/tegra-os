@@ -81,3 +81,8 @@ print-config: ## Print resolved Make variables
 	@echo "SHARED_DL_DIR=$(SHARED_DL_DIR)"
 	@echo "SHARED_SSTATE_DIR=$(SHARED_SSTATE_DIR)"
 	@echo "HOST_UID:HOST_GID=$(HOST_UID):$(HOST_GID)"
+
+# --- Docker image ---
+.PHONY: docker-build
+docker-build: ## Build/refresh the $(DOCKER_IMAGE) builder image
+	docker build -t $(DOCKER_IMAGE) -f $(TEGRA_OS)/docker/Dockerfile.builder $(TEGRA_OS)/docker

@@ -37,6 +37,21 @@ make print-config BRANCH=scarthgap       # see the fallback L4T R36.4 line
 Caches default to `$HOME/yocto-cache/{downloads,sstate-cache}` (override
 `SHARED_DL_DIR` / `SHARED_SSTATE_DIR`).
 
+## Flashing from a separate host (build on one machine, flash on another)
+If you build on a headless/remote box but flash from a local machine wired to
+the board, you only need the one `*.tegraflash-tar.zst` bundle (it's
+self-contained). On the **local** machine, clone this repo, then:
+
+```bash
+scripts/fetch-image.sh kyle@<build-host>
+```
+
+That script rsyncs the bundle from the build host into the path `make flash`
+expects and verifies its sha256 (computed live on the build host, so it works
+for any rebuild). Override `MACHINE` / `IMAGE` via env if needed. Then run
+`make flash` as below. The local host must be **native Linux x86_64 with USB**
+(the initrd-flash USB phase is unreliable under WSL/macOS/VMs).
+
 ## Flashing (NVMe, over USB recovery)
 Flashing needs host USB + sudo, so it runs on the host, not in the container.
 On L4T R36+/R39 (wrynose), the build emits a self-contained

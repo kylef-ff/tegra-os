@@ -158,7 +158,11 @@ flash-prepare: ## Extract the tegraflash bundle to $(FLASH_DIR) (no hardware nee
 	    echo "ERROR: no *.rootfs.tegraflash-tar.zst in $(DEPLOY_DIR). Build an image first (make build)." >&2; \
 	    exit 1; }
 	@echo "Extracting $(notdir $(FLASH_BUNDLE)) -> $(FLASH_DIR)"
-	rm -rf "$(FLASH_DIR)" && mkdir -p "$(FLASH_DIR)"
+	@# A prior `sudo ./initrd-flash` writes signing/staging files into FLASH_DIR
+	@# as root, so a user-level rm can't clean them. Try as the user first; fall
+	@# back to sudo only when root-owned leftovers remain.
+	rm -rf "$(FLASH_DIR)" 2>/dev/null || sudo rm -rf "$(FLASH_DIR)"
+	mkdir -p "$(FLASH_DIR)"
 	tar --zstd -xf "$(FLASH_BUNDLE)" -C "$(FLASH_DIR)"
 	@chmod +x "$(FLASH_DIR)/initrd-flash"
 	@test -x "$(FLASH_DIR)/initrd-flash" && echo "OK: $(FLASH_DIR)/initrd-flash ready"

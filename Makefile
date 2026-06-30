@@ -110,3 +110,24 @@ DOCKER_RUN_BASE = docker run --rm \
 .PHONY: docker-shell
 docker-shell: _check-oe4t check-cache-dirs ## Interactive bash in the builder, build env pre-sourced
 	$(DOCKER_RUN_BASE) --tty --interactive $(DOCKER_IMAGE) bash
+
+# --- Build targets ---
+dk-%: _check-oe4t check-cache-dirs
+	$(DOCKER_RUN_BASE) $(DOCKER_TTY) $(DOCKER_IMAGE) bitbake $(BB_FLAGS) $*
+
+bb-%:
+	bitbake $(BB_FLAGS) $*
+
+.PHONY: build
+build: _check-oe4t ## Build $(BB_TARGET) in a one-shot container
+	$(MAKE) dk-$(BB_TARGET)
+
+# --- Flash (host-side; USB recovery; NVMe) ---
+DEPLOY_DIR = $(OE4T_DIR)/$(BUILDDIR_NAME)/tmp/deploy/images/$(MACHINE)
+.PHONY: flash
+flash: ## Flash the Orin NX over USB recovery (runs doflash.sh on the HOST; needs sudo)
+	@test -f "$(DEPLOY_DIR)/doflash.sh" || { \
+	    echo "ERROR: $(DEPLOY_DIR)/doflash.sh not found. Build an image first (make build)." >&2; \
+	    exit 1; }
+	@echo "Board must be in RECOVERY mode with USB-C to host. Check: lsusb | grep -i nvidia"
+	cd "$(DEPLOY_DIR)" && sudo ./doflash.sh

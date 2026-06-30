@@ -60,9 +60,24 @@ loose `doflash.sh` is gone). `make flash` extracts the bundle and runs
    boots an initrd ramdisk on the target to write QSPI + the NVMe rootfs. When
    it finishes, the board boots from NVMe.
 
-   `make flash-prepare` alone just extracts the bundle (no hardware needed).
-   Useful `initrd-flash` options (run from `flash-bundle/`): `--qspi-only`
-   (boot firmware only), `--external-only` (NVMe only), `--erase-nvme`.
+### Full flash vs. rootfs-only
+`make flash` rewrites the **QSPI boot firmware** *and* the NVMe rootfs every
+time. That's required for the **first** flash of a module and whenever the boot
+firmware changes (L4T/branch bump, BSP or device-tree changes) — but it's
+wasteful (and carries a small QSPI brick-on-interrupt risk) for routine
+iteration.
+
+For the dev loop, once the bootloader is already flashed, use:
+```bash
+make flash-external      # initrd-flash --external-only: writes only the NVMe rootfs
+```
+This skips QSPI entirely and is faster. Rule of thumb: **`make flash` once**,
+then **`make flash-external`** for subsequent rootfs rebuilds (unless boot
+firmware changed).
+
+`make flash-prepare` alone just extracts the bundle (no hardware needed).
+Other `initrd-flash` options (run from `flash-bundle/`): `--qspi-only`
+(boot firmware only), `--erase-nvme`.
 
 ## Notes
 - JetPack 7 (wrynose / L4T R39) on Orin NX is the newest line. If first boot

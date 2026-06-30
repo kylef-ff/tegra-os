@@ -125,9 +125,19 @@ build: _check-oe4t ## Build $(BB_TARGET) in a one-shot container
 # --- Flash (host-side; USB recovery; NVMe via initrd-flash) ---
 # On L4T R36+/R39 (wrynose) meta-tegra emits a self-contained
 # *.tegraflash-tar.zst bundle whose entrypoint is `initrd-flash` (the older
-# loose `doflash.sh` is gone). `make flash` extracts the bundle, then runs
-# `initrd-flash` from inside it: no args = flash QSPI boot firmware + the
-# external NVMe rootfs, which is exactly the Orin NX (no-eMMC) path.
+# loose `doflash.sh` is gone). All flash targets extract the bundle first
+# (flash-prepare), then run `initrd-flash` from inside it.
+#
+# Two flows:
+#   make flash           full flash: QSPI boot firmware + external NVMe rootfs.
+#                        Required for the FIRST flash of a module and whenever
+#                        the boot firmware changes (L4T/branch bump, BSP/DT
+#                        changes). This is the Orin NX (no-eMMC) first-bringup
+#                        path.
+#   make flash-external  rootfs-only (initrd-flash --external-only): writes just
+#                        the NVMe, skipping QSPI. Use this for the dev loop once
+#                        the bootloader is already flashed — faster, and avoids
+#                        rewriting QSPI (small brick risk) on every iteration.
 DEPLOY_DIR   = $(OE4T_DIR)/$(BUILDDIR_NAME)/tmp/deploy/images/$(MACHINE)
 FLASH_BUNDLE = $(firstword $(wildcard $(DEPLOY_DIR)/*.rootfs.tegraflash-tar.zst))
 FLASH_DIR    = $(DEPLOY_DIR)/flash-bundle
@@ -144,6 +154,11 @@ flash-prepare: ## Extract the tegraflash bundle to $(FLASH_DIR) (no hardware nee
 	@test -x "$(FLASH_DIR)/initrd-flash" && echo "OK: $(FLASH_DIR)/initrd-flash ready"
 
 .PHONY: flash
-flash: flash-prepare ## Flash the Orin NX to NVMe over USB recovery (runs initrd-flash on the HOST; needs sudo)
+flash: flash-prepare ## Full flash (QSPI boot firmware + NVMe rootfs); first bringup / firmware change
 	@echo "Board must be in RECOVERY mode with USB-OTG to host. Check: lsusb -d 0955:"
 	cd "$(FLASH_DIR)" && sudo ./initrd-flash
+
+.PHONY: flash-external
+flash-external: flash-prepare ## Rootfs-only reflash (NVMe; skips QSPI). Dev loop after bootloader is flashed
+	@echo "Board must be in RECOVERY mode with USB-OTG to host. Check: lsusb -d 0955:"
+	cd "$(FLASH_DIR)" && sudo ./initrd-flash --external-only

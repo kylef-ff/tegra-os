@@ -122,6 +122,16 @@ bb-%:
 build: _check-oe4t ## Build $(BB_TARGET) in a one-shot container
 	$(MAKE) dk-$(BB_TARGET)
 
+# --- Fetch a prebuilt image from a build host (run on the LOCAL flashing host) ---
+# Wraps scripts/fetch-image.sh: rsync the tegraflash bundle from BUILD_HOST into
+# the deploy path `make flash` expects, then verify its sha256. Use when you
+# build on one machine and flash from another. No build/Docker needed locally.
+BUILD_HOST ?=
+.PHONY: fetch
+fetch: ## Fetch+verify the image bundle from BUILD_HOST=user@host (local flashing host)
+	@test -n "$(BUILD_HOST)" || { echo "ERROR: set BUILD_HOST=user@host (the build box). e.g. make fetch BUILD_HOST=kyle@BLACK" >&2; exit 1; }
+	MACHINE="$(MACHINE)" IMAGE="$(BB_TARGET)" "$(TEGRA_OS)/scripts/fetch-image.sh" "$(BUILD_HOST)"
+
 # --- Flash (host-side; USB recovery; NVMe via initrd-flash) ---
 # On L4T R36+/R39 (wrynose) meta-tegra emits a self-contained
 # *.tegraflash-tar.zst bundle whose entrypoint is `initrd-flash` (the older

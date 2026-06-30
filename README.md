@@ -43,12 +43,15 @@ the board, you only need the one `*.tegraflash-tar.zst` bundle (it's
 self-contained). On the **local** machine, clone this repo, then:
 
 ```bash
+make fetch BUILD_HOST=kyle@<build-host>     # wrapper around scripts/fetch-image.sh
+# or call the script directly:
 scripts/fetch-image.sh kyle@<build-host>
 ```
 
-That script rsyncs the bundle from the build host into the path `make flash`
-expects and verifies its sha256 (computed live on the build host, so it works
-for any rebuild). Override `MACHINE` / `IMAGE` via env if needed. Then run
+That rsyncs the bundle from the build host into the path `make flash` expects
+and verifies its sha256 (computed live on the build host, so it works for any
+rebuild). `make fetch` passes the current `MACHINE` / `BB_TARGET` through; with
+the script directly, override `MACHINE` / `IMAGE` via env if needed. Then run
 `make flash` as below. The local host must be **native Linux x86_64 with USB**
 (the initrd-flash USB phase is unreliable under WSL/macOS/VMs).
 

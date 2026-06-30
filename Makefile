@@ -86,3 +86,27 @@ print-config: ## Print resolved Make variables
 .PHONY: docker-build
 docker-build: ## Build/refresh the $(DOCKER_IMAGE) builder image
 	docker build -t $(DOCKER_IMAGE) -f $(TEGRA_OS)/docker/Dockerfile.builder $(TEGRA_OS)/docker
+
+# --- Docker run plumbing ---
+# Mount ~/.ssh read-only (if present) so bitbake's git fetcher can auth.
+SSH_MOUNT  := $(if $(wildcard $(HOME)/.ssh/.),--volume $(HOME)/.ssh:$(HOME)/.ssh:ro,)
+# TTY only when stdin is a terminal: interactive -> knotty UI; headless -> plain.
+DOCKER_TTY := $(shell [ -t 0 ] && printf -- '--tty --interactive')
+
+DOCKER_RUN_BASE = docker run --rm \
+    --user $(HOST_UID):$(HOST_GID) \
+    --volume $(OE4T_DIR):/workspace \
+    --volume $(SHARED_DL_DIR):/yocto-cache/downloads \
+    --volume $(SHARED_SSTATE_DIR):/yocto-cache/sstate-cache \
+    --volume /etc/passwd:/etc/passwd:ro \
+    --volume /etc/group:/etc/group:ro \
+    $(SSH_MOUNT) \
+    --env MACHINE=$(MACHINE) \
+    --env DISTRO=$(DISTRO) \
+    --env BUILDDIR_NAME=$(BUILDDIR_NAME) \
+    --env HOME=/workspace/.cache/home \
+    --env TERM=xterm-256color
+
+.PHONY: docker-shell
+docker-shell: _check-oe4t check-cache-dirs ## Interactive bash in the builder, build env pre-sourced
+	$(DOCKER_RUN_BASE) --tty --interactive $(DOCKER_IMAGE) bash

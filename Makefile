@@ -145,5 +145,5 @@ flash-prepare: ## Extract the tegraflash bundle to $(FLASH_DIR) (no hardware nee
 
 .PHONY: flash
 flash: flash-prepare ## Flash the Orin NX to NVMe over USB recovery (runs initrd-flash on the HOST; needs sudo)
-	@echo "Board must be in RECOVERY mode with USB-C to host. Check: lsusb | grep -i nvidia"
+	@echo "Board must be in RECOVERY mode with USB-OTG to host. Check: lsusb -d 0955:"
 	cd "$(FLASH_DIR)" && sudo ./initrd-flash

@@ -48,8 +48,9 @@ loose `doflash.sh` is gone). `make flash` extracts the bundle and runs
 1. Install the M.2 NVMe SSD on the carrier.
 2. Put the board in **recovery mode**: power off, hold the FORCE-RECOVERY (REC)
    button, apply power (or tap RESET while holding REC), then release.
-3. Connect the carrier's USB-C (recovery) port to the host.
-4. Confirm the host sees it: `lsusb | grep -i nvidia` should show the APX device.
+3. Connect the carrier's USB-OTG (recovery) port to the host.
+4. Confirm the host sees it: `lsusb -d 0955:` should list the NVIDIA APX device
+   (`0955` is NVIDIA's USB vendor ID; per the OE4T flashing docs).
 5. Flash:
    ```bash
    make flash

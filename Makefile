@@ -47,6 +47,26 @@ help: ## Show this help
 check-cache-dirs:
 	@mkdir -p "$(SHARED_DL_DIR)" "$(SHARED_SSTATE_DIR)"
 
+# --- Bootstrap ---
+.PHONY: init
+init: ## Clone tegra-demo-distro @ $(BRANCH) + submodules into $(OE4T_DIR)
+	@if [ -d "$(OE4T_DIR)/.git" ]; then \
+	    echo "OE4T checkout present at $(OE4T_DIR); updating submodules..."; \
+	    git -C "$(OE4T_DIR)" submodule update --init --recursive; \
+	else \
+	    git clone -b "$(BRANCH)" "$(OE4T_REPO)" "$(OE4T_DIR)"; \
+	    git -C "$(OE4T_DIR)" submodule update --init --recursive; \
+	fi
+	@test -f "$(OE4T_DIR)/setup-env" && echo "OK: $(OE4T_DIR)/setup-env present"
+
+# --- Guard: require the OE4T checkout ---
+.PHONY: _check-oe4t
+_check-oe4t:
+	@if [ ! -f "$(OE4T_DIR)/setup-env" ]; then \
+	    echo "ERROR: $(OE4T_DIR)/setup-env not found. Run 'make init' first." >&2; \
+	    exit 1; \
+	fi
+
 # --- Diagnostics ---
 .PHONY: print-config
 print-config: ## Print resolved Make variables

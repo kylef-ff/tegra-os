@@ -39,6 +39,12 @@ Caches default to `$HOME/yocto-cache/{downloads,sstate-cache}` (override
 
 ## Flashing (NVMe, over USB recovery)
 Flashing needs host USB + sudo, so it runs on the host, not in the container.
+On L4T R36+/R39 (wrynose), the build emits a self-contained
+`*.tegraflash-tar.zst` bundle whose entrypoint is `initrd-flash` (the older
+loose `doflash.sh` is gone). `make flash` extracts the bundle and runs
+`initrd-flash` from inside it — no args means it writes the QSPI boot firmware
+**and** the external NVMe rootfs, which is exactly the Orin NX (no-eMMC) path.
+
 1. Install the M.2 NVMe SSD on the carrier.
 2. Put the board in **recovery mode**: power off, hold the FORCE-RECOVERY (REC)
    button, apply power (or tap RESET while holding REC), then release.
@@ -48,8 +54,14 @@ Flashing needs host USB + sudo, so it runs on the host, not in the container.
    ```bash
    make flash
    ```
-   `doflash.sh` writes the QSPI bootloader on the module and the root
-   filesystem onto the NVMe. When it finishes, the board boots from NVMe.
+   This runs `make flash-prepare` (extract the bundle to
+   `…/deploy/images/<machine>/flash-bundle/`) then `sudo ./initrd-flash`, which
+   boots an initrd ramdisk on the target to write QSPI + the NVMe rootfs. When
+   it finishes, the board boots from NVMe.
+
+   `make flash-prepare` alone just extracts the bundle (no hardware needed).
+   Useful `initrd-flash` options (run from `flash-bundle/`): `--qspi-only`
+   (boot firmware only), `--external-only` (NVMe only), `--erase-nvme`.
 
 ## Notes
 - JetPack 7 (wrynose / L4T R39) on Orin NX is the newest line. If first boot

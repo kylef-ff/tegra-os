@@ -122,12 +122,28 @@ bb-%:
 build: _check-oe4t ## Build $(BB_TARGET) in a one-shot container
 	$(MAKE) dk-$(BB_TARGET)
 
-# --- Flash (host-side; USB recovery; NVMe) ---
-DEPLOY_DIR = $(OE4T_DIR)/$(BUILDDIR_NAME)/tmp/deploy/images/$(MACHINE)
-.PHONY: flash
-flash: ## Flash the Orin NX over USB recovery (runs doflash.sh on the HOST; needs sudo)
-	@test -f "$(DEPLOY_DIR)/doflash.sh" || { \
-	    echo "ERROR: $(DEPLOY_DIR)/doflash.sh not found. Build an image first (make build)." >&2; \
+# --- Flash (host-side; USB recovery; NVMe via initrd-flash) ---
+# On L4T R36+/R39 (wrynose) meta-tegra emits a self-contained
+# *.tegraflash-tar.zst bundle whose entrypoint is `initrd-flash` (the older
+# loose `doflash.sh` is gone). `make flash` extracts the bundle, then runs
+# `initrd-flash` from inside it: no args = flash QSPI boot firmware + the
+# external NVMe rootfs, which is exactly the Orin NX (no-eMMC) path.
+DEPLOY_DIR   = $(OE4T_DIR)/$(BUILDDIR_NAME)/tmp/deploy/images/$(MACHINE)
+FLASH_BUNDLE = $(firstword $(wildcard $(DEPLOY_DIR)/*.rootfs.tegraflash-tar.zst))
+FLASH_DIR    = $(DEPLOY_DIR)/flash-bundle
+
+.PHONY: flash-prepare
+flash-prepare: ## Extract the tegraflash bundle to $(FLASH_DIR) (no hardware needed)
+	@test -n "$(FLASH_BUNDLE)" || { \
+	    echo "ERROR: no *.rootfs.tegraflash-tar.zst in $(DEPLOY_DIR). Build an image first (make build)." >&2; \
 	    exit 1; }
+	@echo "Extracting $(notdir $(FLASH_BUNDLE)) -> $(FLASH_DIR)"
+	rm -rf "$(FLASH_DIR)" && mkdir -p "$(FLASH_DIR)"
+	tar --zstd -xf "$(FLASH_BUNDLE)" -C "$(FLASH_DIR)"
+	@chmod +x "$(FLASH_DIR)/initrd-flash"
+	@test -x "$(FLASH_DIR)/initrd-flash" && echo "OK: $(FLASH_DIR)/initrd-flash ready"
+
+.PHONY: flash
+flash: flash-prepare ## Flash the Orin NX to NVMe over USB recovery (runs initrd-flash on the HOST; needs sudo)
 	@echo "Board must be in RECOVERY mode with USB-C to host. Check: lsusb | grep -i nvidia"
-	cd "$(DEPLOY_DIR)" && sudo ./doflash.sh
+	cd "$(FLASH_DIR)" && sudo ./initrd-flash

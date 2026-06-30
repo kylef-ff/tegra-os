@@ -1,0 +1,63 @@
+# Top-level Makefile for the Dockerized OE4T tegra-demo-distro build.
+# Targets the Jetson Orin NX 16GB (p3768-0000-p3767-0000) on a YAHBOOM
+# (devkit-compatible) carrier. Mirrors the drone-os Docker build wrapper,
+# adapted to tegra-demo-distro's git-submodule + setup-env workflow.
+
+MKFILE_PATH := $(realpath $(lastword $(MAKEFILE_LIST)))
+TEGRA_OS    := $(patsubst %/,%,$(dir $(MKFILE_PATH)))
+
+# --- Build configuration (override via env or `make VAR=value`) ---
+BRANCH        ?= wrynose
+MACHINE       ?= p3768-0000-p3767-0000
+DISTRO        ?= tegrademo
+BB_TARGET     ?= demo-image-base
+BUILDDIR_NAME ?= build-$(MACHINE)
+
+# OE4T checkout, cloned by `make init`, bind-mounted as /workspace.
+OE4T_DIR      ?= $(TEGRA_OS)/tegra-demo-distro
+OE4T_REPO     ?= https://github.com/OE4T/tegra-demo-distro
+
+DOCKER_IMAGE  ?= tegra/yocto-builder:24.04
+
+# Home-based shared caches (no root/group setup).
+SHARED_DL_DIR     ?= $(HOME)/yocto-cache/downloads
+SHARED_SSTATE_DIR ?= $(HOME)/yocto-cache/sstate-cache
+
+HOST_UID := $(shell id -u)
+HOST_GID := $(shell id -g)
+
+# Extra bitbake flags before the target. Default -k (keep going).
+BB_FLAGS ?= -k
+
+.DEFAULT_GOAL := help
+
+# --- Help ---
+.PHONY: help
+help: ## Show this help
+	@printf "\nTegra (Orin NX) Yocto build targets:\n\n"
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_.%-]+:.*## / {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@printf "\nPattern targets:\n"
+	@printf "  \033[36mdk-<target>\033[0m       Run 'bitbake [BB_FLAGS] <target>' in a one-shot container\n"
+	@printf "  \033[36mbb-<target>\033[0m       Run 'bitbake [BB_FLAGS] <target>' directly (inside docker-shell)\n"
+	@printf "\nCurrent config:\n"
+	@printf "  BRANCH=%s MACHINE=%s DISTRO=%s BB_TARGET=%s\n\n" "$(BRANCH)" "$(MACHINE)" "$(DISTRO)" "$(BB_TARGET)"
+
+# --- Cache dirs ---
+.PHONY: check-cache-dirs
+check-cache-dirs:
+	@mkdir -p "$(SHARED_DL_DIR)" "$(SHARED_SSTATE_DIR)"
+
+# --- Diagnostics ---
+.PHONY: print-config
+print-config: ## Print resolved Make variables
+	@echo "TEGRA_OS=$(TEGRA_OS)"
+	@echo "BRANCH=$(BRANCH)"
+	@echo "MACHINE=$(MACHINE)"
+	@echo "DISTRO=$(DISTRO)"
+	@echo "BB_TARGET=$(BB_TARGET)"
+	@echo "BUILDDIR_NAME=$(BUILDDIR_NAME)"
+	@echo "OE4T_DIR=$(OE4T_DIR)"
+	@echo "DOCKER_IMAGE=$(DOCKER_IMAGE)"
+	@echo "SHARED_DL_DIR=$(SHARED_DL_DIR)"
+	@echo "SHARED_SSTATE_DIR=$(SHARED_SSTATE_DIR)"
+	@echo "HOST_UID:HOST_GID=$(HOST_UID):$(HOST_GID)"
